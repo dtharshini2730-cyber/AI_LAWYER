@@ -1,6 +1,15 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export function resolveApiBaseUrl(): string {
+  const raw = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (raw) {
+    const cleaned = raw.replace(/\/+$/, '');
+    return cleaned.endsWith('/api/v1') ? cleaned : `${cleaned}/api/v1`;
+  }
+  return '/api/v1';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -10,6 +19,11 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  if (import.meta.env.PROD && !import.meta.env.VITE_API_BASE_URL?.trim()) {
+    return Promise.reject(
+      new Error('Backend API URL is not configured. Set VITE_API_BASE_URL in Netlify Environment Variables and redeploy.')
+    );
+  }
   const token = localStorage.getItem('veritax_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

@@ -1,5 +1,5 @@
 import { createApp } from './app';
-import { connectDatabase } from './config/db';
+import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';
 import { seedInitialData } from './services/seedService';
 
@@ -8,9 +8,20 @@ async function bootstrap() {
   await seedInitialData();
 
   const app = createApp();
-  app.listen(env.port, () => {
+  const server = app.listen(env.port, () => {
     console.log(`[Server] VERITAX AI API listening on http://localhost:${env.port}`);
   });
+
+  const shutdown = async (signal: string) => {
+    console.log(`[Server] Received ${signal}, shutting down gracefully...`);
+    server.close(async () => {
+      await disconnectDatabase();
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 bootstrap().catch((err) => {
